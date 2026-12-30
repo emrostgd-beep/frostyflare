@@ -11,12 +11,12 @@ protected:
 
     bool init() override {
         if (!CCLayer::init()) return false;
-        m_icon = ui::holder({40, 40});
-        m_icon->addChild(ui::box({40, 40}, 12.f, ui::bg(), ui::ice(0.7f)));
-        auto crystal = ui::crystal(24);
-        crystal->setPosition(ccp(20, 20));
+        m_icon = ui::holder({50, 50});
+        m_icon->addChild(ui::box({50, 50}, 14.f, ui::bg(), ui::ice(0.7f)));
+        auto crystal = ui::crystal(32);
+        crystal->setPosition(ccp(25, 25));
         m_icon->addChild(crystal);
-        m_target = ccp(cryo::saved("x", 30), cryo::saved("y", 260));
+        m_target = ccp(cryo::saved("x", 34), cryo::saved("y", 150));
         m_icon->setPosition(m_target);
         this->addChild(m_icon);
         this->setTouchEnabled(true);
@@ -26,7 +26,7 @@ protected:
 
     void update(float dt) override {
         CCPoint pos = m_icon->getPosition();
-        float blend = 1.f - std::exp(-35.f * dt);
+        float blend = std::min(1.f, 1.f - std::exp(-35.f * dt));
         m_icon->setPosition(pos + (m_target - pos) * blend);
     }
 
@@ -37,7 +37,7 @@ protected:
     bool ccTouchBegan(CCTouch* touch, CCEvent*) override {
         if (cryo::menuOpen) return false;
         m_start = touch->getLocation();
-        if (ccpDistance(m_start, m_icon->getPosition()) > 26.f) return false;
+        if (ccpDistance(m_start, m_icon->getPosition()) > 32.f) return false;
         m_grab = m_icon->getPosition() - m_start;
         m_dragged = false;
         m_icon->setScale(1.1f);
@@ -51,8 +51,8 @@ protected:
         auto win = CCDirector::get()->getWinSize();
         CCPoint pos = point + m_grab;
         m_target = ccp(
-            std::clamp(pos.x, 22.f, win.width - 22.f),
-            std::clamp(pos.y, 22.f, win.height - 22.f)
+            std::clamp(pos.x, 27.f, win.width - 27.f),
+            std::clamp(pos.y, 27.f, win.height - 27.f)
         );
     }
 
