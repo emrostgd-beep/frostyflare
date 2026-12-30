@@ -11,6 +11,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Get fonts
+        run: |
+          mkdir -p resources
+          base=https://raw.githubusercontent.com/google/fonts/main/ofl/poppins
+          curl -fL $base/Poppins-Light.ttf -o resources/ui.ttf
+          curl -fL $base/Poppins-Medium.ttf -o resources/bold.ttf
+
       - uses: geode-sdk/build-geode-mod@main
         id: build
         with:
