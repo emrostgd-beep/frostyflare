@@ -1,5 +1,6 @@
 #pragma once
 #include <Geode/Geode.hpp>
+#include <deque>
 #include <sstream>
 
 using namespace geode::prelude;
@@ -15,6 +16,10 @@ namespace cryo {
     enum class Mode { Idle, Record, Play };
 
     inline std::vector<Input> inputs;
+    inline std::deque<std::string> recent;
+    inline bool held[4] {};
+    inline std::string notice;
+    inline float noticeTime = 0.f;
     inline Mode mode = Mode::Idle;
     inline size_t index = 0;
     inline bool waiting = false;
@@ -29,6 +34,24 @@ namespace cryo {
         return safeMode && tainted;
     }
 
+    inline void notify(std::string text) {
+        notice = std::move(text);
+        noticeTime = 2.5f;
+    }
+
+    inline void clearHeld() {
+        for (auto& key : held) key = false;
+        recent.clear();
+    }
+
+    inline void press(unsigned int tick, int button, bool player1, bool down) {
+        if (button < 1 || button > 3) return;
+        held[button] = down;
+        char const* names[] = {"", "Jump", "Left", "Right"};
+        recent.push_front(fmt::format("{}  P{}  {} {}", tick, player1 ? 1 : 2, names[button], down ? "down" : "up"));
+        if (recent.size() > 5) recent.pop_back();
+    }
+
     inline float saved(char const* key, double fallback) {
         return static_cast<float>(Mod::get()->getSavedValue<double>(key, fallback));
     }
@@ -37,13 +60,21 @@ namespace cryo {
         return Mod::get()->getSaveDir() / "last_run.cryo";
     }
 
-    inline bool save() {
-        if (inputs.empty()) return false;
+    inline void save() {
+        if (inputs.empty()) {
+            notify("Nothing recorded");
+            return;
+        }
         std::ostringstream out;
         for (auto const& i : inputs) {
             out << i.tick << ' ' << i.button << ' ' << i.player1 << ' ' << i.down << '\n';
         }
-        return static_cast<bool>(utils::file::writeString(path(), out.str()));
+        if (utils::file::writeString(path(), out.str())) {
+            notify(fmt::format("Saved {} inputs", inputs.size()));
+        }
+        else {
+            notify("Save failed");
+        }
     }
 
     inline void load() {
