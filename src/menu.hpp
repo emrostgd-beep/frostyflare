@@ -1,15 +1,30 @@
 #pragma once
+#include <Geode/binding/PauseLayer.hpp>
 #include "state.hpp"
 #include "widgets.hpp"
 #include <algorithm>
 
+namespace cryo {
+    inline void restart() {
+        auto play = PlayLayer::get();
+        if (!play) return;
+        if (auto pause = CCScene::get()->getChildByType<PauseLayer>(0)) {
+            pause->onRestartFull(nullptr);
+        }
+        else {
+            play->resetLevelFromStart();
+        }
+    }
+}
+
 class CryoMenu : public Popup {
 protected:
+    CCNode* m_root = nullptr;
     CCNode* m_content = nullptr;
     CCPoint m_home;
     CCPoint m_offset;
     CCPoint m_last;
-    std::string m_message;
+    float m_zoom = 1.f;
     int m_tab = 0;
     bool m_confirm = false;
     bool m_dragging = false;
@@ -20,13 +35,20 @@ protected:
         m_bgSprite->setVisible(false);
         m_closeBtn->setPosition(ccp(-2000.f, -2000.f));
 
+        auto win = CCDirector::get()->getWinSize();
+        m_zoom = std::min(1.3f, (win.height - 14.f) / 230.f);
+        m_root = ui::holder({340, 230});
+        m_root->setPosition(ccp(170, 115));
+        m_root->setScale(m_zoom);
+        m_mainLayer->addChild(m_root);
+
         auto glow = ui::canvas();
         for (int i = 4; i > 0; i--) {
             float g = i * 1.5f;
             ui::rounded(glow, {-g, -g, 340 + g * 2, 230 + g * 2}, 14 + g, ui::ice(0.035f));
         }
-        m_mainLayer->addChild(glow);
-        m_mainLayer->addChild(ui::box({340, 230}, 14.f, ui::bg(), ui::ice(0.55f)));
+        m_root->addChild(glow);
+        m_root->addChild(ui::box({340, 230}, 14.f, ui::bg(), ui::ice(0.55f)));
 
         m_home = m_mainLayer->getPosition();
         m_offset = ccp(cryo::saved("px", 0), cryo::saved("py", 0));
@@ -37,15 +59,15 @@ protected:
 
     void place() {
         auto win = CCDirector::get()->getWinSize();
-        float x = std::max(0.f, (win.width - 340.f) / 2);
-        float y = std::max(0.f, (win.height - 230.f) / 2);
+        float x = std::max(0.f, (win.width - 340.f * m_zoom) / 2);
+        float y = std::max(0.f, (win.height - 230.f * m_zoom) / 2);
         m_offset.x = std::clamp(m_offset.x, -x, x);
         m_offset.y = std::clamp(m_offset.y, -y, y);
         m_mainLayer->setPosition(m_home + m_offset);
     }
 
     bool ccTouchBegan(CCTouch* touch, CCEvent*) override {
-        auto local = m_mainLayer->convertToNodeSpace(touch->getLocation());
+        auto local = m_root->convertToNodeSpace(touch->getLocation());
         m_dragging = local.x >= 0 && local.x <= 340 && local.y >= 192 && local.y <= 230;
         m_last = touch->getLocation();
         return true;
@@ -100,7 +122,7 @@ protected:
         else {
             if (cryo::inputs.empty()) cryo::load();
             if (cryo::inputs.empty()) {
-                m_message = "No macro saved yet";
+                cryo::notify("No macro saved yet");
                 this->refresh();
                 return;
             }
@@ -109,14 +131,21 @@ protected:
         cryo::mode = mode;
         cryo::waiting = true;
         cryo::index = 0;
-        m_message = "Restart or enter a level to begin";
-        this->refresh();
+
+        if (!PlayLayer::get()) {
+            cryo::notify("Ready - enter a level");
+            this->refresh();
+            return;
+        }
+        queueInMainThread([self = Ref<CryoMenu>(this)] {
+            self->onClose(nullptr);
+            cryo::restart();
+        });
     }
 
     void stop() {
-        if (cryo::mode == cryo::Mode::Record) {
-            m_message = cryo::save() ? "Macro saved" : "Nothing saved";
-        }
+        if (cryo::mode == cryo::Mode::Record) cryo::save();
+        else cryo::notify("Stopped");
         cryo::mode = cryo::Mode::Idle;
         cryo::waiting = false;
         this->refresh();
@@ -132,7 +161,7 @@ protected:
     void rebuild() {
         if (m_content) m_content->removeFromParent();
         m_content = CCNode::create();
-        m_mainLayer->addChild(m_content);
+        m_root->addChild(m_content);
 
         auto icon = ui::crystal(20);
         icon->setPosition(ccp(22, 210));
@@ -148,7 +177,9 @@ protected:
         m_content->addChild(chip);
         m_content->addChild(ui::label(status, 0.65f, ui::accent, {269, 210}, true));
         this->button(ui::pill("X", {22, 22}, false), {317, 210}, [this] {
-            this->onClose(nullptr);
+            queueInMainThread([self = Ref<CryoMenu>(this)] {
+                self->onClose(nullptr);
+            });
         });
 
         if (m_confirm) {
@@ -175,7 +206,7 @@ protected:
 
         if (m_tab != 0) {
             this->card({14, 30, 312, 130});
-            std::string soon = m_tab == 1 ? "Frame stepper arrives in v1.2" : "Input display arrives in v1.1";
+            std::string soon = m_tab == 1 ? "Frame stepper arrives in v1.2" : "Visual options arrive in v1.1";
             m_content->addChild(ui::label(soon, 0.85f, ui::muted, {170, 95}));
             return;
         }
@@ -230,9 +261,7 @@ protected:
         });
         m_content->addChild(input);
 
-        auto info = m_message.empty()
-            ? fmt::format("{} inputs  |  240 TPS", cryo::inputs.size())
-            : m_message;
+        auto info = fmt::format("{} inputs  |  240 TPS", cryo::inputs.size());
         m_content->addChild(ui::label(info, 0.65f, ui::muted, {170, 12}));
     }
 
