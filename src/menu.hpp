@@ -14,11 +14,11 @@ protected:
     bool m_confirm = false;
     bool m_dragging = false;
 
-    bool init() {
+    bool init() override {
         if (!Popup::init(340.f, 230.f, "square02b_001.png")) return false;
         this->setOpacity(110);
         m_bgSprite->setVisible(false);
-        m_closeBtn->setPosition({-2000.f, -2000.f});
+        m_closeBtn->setPosition(ccp(-2000.f, -2000.f));
 
         auto glow = ui::canvas();
         for (int i = 4; i > 0; i--) {
@@ -29,7 +29,7 @@ protected:
         m_mainLayer->addChild(ui::box({340, 230}, 14.f, ui::bg(), ui::ice(0.55f)));
 
         m_home = m_mainLayer->getPosition();
-        m_offset = {cryo::saved("px", 0), cryo::saved("py", 0)};
+        m_offset = ccp(cryo::saved("px", 0), cryo::saved("py", 0));
         this->place();
         this->rebuild();
         return true;
@@ -135,7 +135,7 @@ protected:
         m_mainLayer->addChild(m_content);
 
         auto icon = ui::crystal(20);
-        icon->setPosition({22, 210});
+        icon->setPosition(ccp(22, 210));
         m_content->addChild(icon);
         this->text("CRYO", 1.25f, ui::snow, {38, 210}, true);
         this->text("v1.0", 0.7f, ui::muted, {96, 209});
@@ -144,7 +144,7 @@ protected:
             : cryo::waiting ? "ARMED"
             : cryo::mode == cryo::Mode::Record ? "REC" : "PLAY";
         auto chip = ui::box({48, 18}, 9.f, ui::card(), ui::edge());
-        chip->setPosition({245, 201});
+        chip->setPosition(ccp(245, 201));
         m_content->addChild(chip);
         m_content->addChild(ui::label(status, 0.65f, ui::accent, {269, 210}, true));
         this->button(ui::pill("X", {22, 22}, false), {317, 210}, [this] {
@@ -167,7 +167,7 @@ protected:
 
         char const* tabs[] = {"Replay", "Tools", "Visuals"};
         for (int i = 0; i < 3; i++) {
-            this->button(ui::pill(tabs[i], {100, 22}, m_tab == i), {64.f + i * 106.f, 180}, [this, i] {
+            this->button(ui::pill(tabs[i], {100, 22}, m_tab == i), ccp(64.f + i * 106.f, 180.f), [this, i] {
                 m_tab = i;
                 this->refresh();
             });
@@ -210,7 +210,7 @@ protected:
         this->card({14, 24, 312, 28});
         this->text("Speedhack", 0.9f, ui::snow, {26, 38});
         auto field = ui::box({70, 20}, 6.f, ui::bg(), ui::edge());
-        field->setPosition({244, 28});
+        field->setPosition(ccp(244, 28));
         m_content->addChild(field);
 
         std::string font = "ui.fnt"_spr;
@@ -218,7 +218,7 @@ protected:
         input->hideBG();
         input->setCommonFilter(CommonFilter::UFloat);
         input->setString(fmt::format("{}", cryo::speed));
-        input->setPosition({279, 38});
+        input->setPosition(ccp(279, 38));
         input->setScale(0.75f);
         input->setCallback([](std::string const& value) {
             auto parsed = utils::numFromString<float>(value);
